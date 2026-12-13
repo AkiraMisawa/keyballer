@@ -88,7 +88,7 @@ keymaps/<keymap>/           QMK keymap (keymap.c, config.h, rules.mk)
 | `builds[].keymap_dir` | Keymap folder in the config repository. Several builds can share one |
 | `builds[].ball` | (Optional) Where the trackball is, for the keymap view: `none`, `right` (default), `left` or `dual` |
 | `builds[].leds` | (Optional) Whether the board has LEDs: `true` builds it with RGB Lighting, `false` without. Without it, the keymap's `rules.mk` decides |
-| `views` | (Optional) How the keymap view names things, per keymap folder: `layers` (layer names), `ball` (what the ball does per layer, with a `default`), `labels` (names for custom keycodes, in `en` and `ja`) |
+| `views` | (Optional) How the keymap view names things, per keymap folder: `layers` (layer names), `ball` (what the ball does per layer, with a `default`), `labels` (per keycode as written in the keymap: a name for a custom keycode, in `en` and `ja`; and, for a key the keymap's code makes act as another on one OS, the keycode to draw it as there, in `mac` or `windows`, such as `"ALT_T(KC_Q)": { "mac": "LGUI_T(KC_Q)" }`. It changes the drawing only, never the firmware) |
 
 ### .github/workflows/build.yml
 

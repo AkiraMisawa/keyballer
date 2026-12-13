@@ -88,7 +88,7 @@ keymaps/<keymap>/           QMK のキーマップ（keymap.c、config.h、rules
 | `builds[].keymap_dir` | 設定リポジトリ内のキーマップのフォルダ。複数のビルドで共有できます |
 | `builds[].ball` | （省略可）キーマップ表示でのトラックボールの位置：`none`、`right`（既定）、`left`、`dual` |
 | `builds[].leds` | （省略可）キーボードに LED が付いているか。`true` なら RGB Lighting 入り、`false` なしでビルドします。省略するとキーマップの `rules.mk` に従います |
-| `views` | （省略可）キーマップ表示での呼び名を、キーマップのフォルダごとに：`layers`（レイヤー名）、`ball`（レイヤーごとのボールの動作。`default` で既定）、`labels`（独自キーコードの名前。`en` と `ja`） |
+| `views` | （省略可）キーマップ表示での呼び名を、キーマップのフォルダごとに：`layers`（レイヤー名）、`ball`（レイヤーごとのボールの動作。`default` で既定）、`labels`（キーマップに書いたキーコードごとに：独自キーコードの名前を `en` と `ja` で。キーマップのコードで OS によって別の動きにしているキーには、その OS で表示するキーコードを `mac` か `windows` で。例：`"ALT_T(KC_Q)": { "mac": "LGUI_T(KC_Q)" }`。表示だけが変わり、ファームウェアは変わりません） |
 
 ### .github/workflows/build.yml
 

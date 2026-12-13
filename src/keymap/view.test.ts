@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import fixture from './fixtures/am338.view.json';
 import meteorite40 from '../edit/fixtures/meteorite40.view.json';
 import roba from '../edit/fixtures/roba-right.view.json';
-import { drawLayer, nextKey, parseLayerList, parseView, type Display, type ViewFile } from './view';
+import { drawLayer, legendOf, nextKey, parseLayerList, parseView, type Display, type ViewFile } from './view';
 
 const view = fixture as unknown as ViewFile;
 const mac: Display = { lang: 'en', os: 'mac', layout: 'us' };
@@ -85,6 +85,42 @@ describe('legends', () => {
   it('names custom keycodes from the configuration, in the display language', () => {
     expect(keyOn(3, 25, { ...mac, lang: 'en' }).legend).toEqual({ tap: 'Area shot' }); // SCRSHOT_AREA
     expect(keyOn(3, 25, { ...mac, lang: 'ja' }).legend).toEqual({ tap: '範囲スクショ' });
+  });
+
+  it('draws a key as the keycode its label gives for the OS, when code makes it act as one there', () => {
+    const coded: ViewFile = {
+      ...view,
+      labels: {
+        ...view.labels,
+        'ALT_T(KC_Q)': { mac: 'LGUI_T(KC_Q)' },
+        TH_EISU: { windows: 'KC_LCTL' },
+        SCRSHOT_FULL: { ...view.labels.SCRSHOT_FULL, windows: 'KC_NO' },
+        'LT(1,KC_TAB)': { windows: 'KC_TAB' }, // spaces do not count: the keymap has LT(1, KC_TAB)
+        KC_DOT: { mac: 'KC_SCLN' }, // a combo's output
+      },
+    };
+    const on = (layer: number, index: number, display: Display) => drawLayer(coded, layer, display).keys.find((k) => k.index === index)!;
+
+    expect(on(0, 0, mac)).toMatchObject({ keycode: 'ALT_T(KC_Q)', legend: { tap: 'Q', hold: '⌘' } });
+    expect(on(0, 0, windows).legend).toEqual({ tap: 'Q', hold: 'Alt' });
+    expect(on(0, 31, windows)).toMatchObject({ kind: 'modifier', legend: { tap: 'Ctrl' } });
+    expect(on(0, 31, mac).legend).toEqual({ tap: '英数', hold: '⌥' });
+    expect(on(1, 31, windows).fallsTo).toEqual({ tap: 'Ctrl' }); // transparent, over TH_EISU
+    expect(on(3, 20, { ...windows, lang: 'ja' }).legend).toEqual({ tap: '—' });
+    expect(on(3, 20, { ...mac, lang: 'ja' }).legend).toEqual({ tap: '全画面スクショ' });
+    expect(on(0, 33, windows)).toMatchObject({ kind: 'normal', legend: { tap: 'Tab' } });
+    expect(drawLayer(coded, 0, mac).combos.find((c) => c.line === 86)?.output).toEqual({ tap: ';' });
+    expect(legendOf(coded, 'ALT_T(KC_Q)', mac)).toEqual({ tap: 'Q', hold: '⌘' }); // the key picker
+    // A label on one name for a keycode counts for the others, through the keymap's aliases.
+    const kana = { ...coded, labels: { TH_KANA: { windows: 'KC_LALT' }, 'LALT_T(KC_LNG2)': { windows: 'KC_LCTL' } } };
+    expect(legendOf(kana, 'LALT_T( KC_LNG1 )', windows)).toEqual({ tap: 'Alt' });
+    expect(legendOf(kana, 'TH_EISU', windows)).toEqual({ tap: 'Ctrl' });
+    expect(legendOf(kana, 'TH_EISU', mac)).toEqual({ tap: '英数', hold: '⌥' });
+    expect(legendOf({ ...kana, labels: { ...kana.labels, 'LALT_T(KC_LNG1)': { mac: 'KC_LGUI' } } }, 'TH_KANA', windows)).toEqual({ tap: 'Alt' });
+    // Anything but a keycode for the OS is passed over.
+    const odd = { ...view, labels: { 'ALT_T(KC_Q)': { mac: ' ', windows: 5 } } } as unknown as ViewFile;
+    expect(legendOf(odd, 'ALT_T(KC_Q)', mac)).toEqual({ tap: 'Q', hold: '⌥' });
+    expect(legendOf(odd, 'ALT_T(KC_Q)', windows)).toEqual({ tap: 'Q', hold: 'Alt' });
   });
 
   it('names mouse buttons and Keyball keys in the display language', () => {

@@ -52,13 +52,25 @@ export interface ViewCombo {
   layers?: number[];
 }
 
+/**
+ * What the configuration says about a keycode (keyballer.json views[...].labels): a name in each
+ * language for one the app cannot know, and, for one that the keymap's code makes do something
+ * else on one OS, the keycode whose legend it gets there ("ALT_T(KC_Q)": { mac: "LGUI_T(KC_Q)" }).
+ */
+export interface Label {
+  en?: string;
+  ja?: string;
+  mac?: string;
+  windows?: string;
+}
+
 export interface ViewFile {
   schema: 1;
   layout: string;
   keys: ViewKey[];
   balls: { x: number; y: number; d: number }[];
   layers: ViewLayer[];
-  labels: Record<string, { en?: string; ja?: string }>;
+  labels: Record<string, Label>;
   defines: Record<string, string>;
   combos: ViewCombo[];
   code: Record<string, number[]>;
@@ -233,6 +245,34 @@ interface Context {
   display: Display;
 }
 
+/** A keycode as the firmware's code compares it: through the keymap's #define aliases, without spaces. */
+function canonical(view: ViewFile, keycode: string): string {
+  let code = norm(keycode);
+  for (let depth = 0; depth < 8 && view.defines[code] !== undefined; depth++) code = norm(view.defines[code]);
+  return code;
+}
+
+/**
+ * The keycode a key is drawn as on the display's OS: the one a label gives for that OS, when the
+ * keymap's code makes it act as another there, or else the keycode itself. A label on the name
+ * written in the keymap comes first, then one on any name for the same keycode (TH_KANA for
+ * LALT_T(KC_LNG1)), as `case TH_KANA:` in the code catches both.
+ */
+function shownAs(view: ViewFile, keycode: string, os: Os): string {
+  const code = canonical(view, keycode);
+  const same = Object.entries(view.labels).filter(([k]) => canonical(view, k) === code).map(([, l]) => l);
+  for (const label of [view.labels[keycode], ...same]) {
+    const as = label?.[os];
+    if (typeof as === 'string' && as.trim()) return as;
+  }
+  return keycode;
+}
+
+/** Describes a keycode written in the keymap, as it acts on the display's OS. */
+function describeKey(keycode: string, ctx: Context): Described {
+  return describe(parseKeycode(shownAs(ctx.view, keycode, ctx.display.os)), ctx);
+}
+
 /** A layer's configured name, or L<n>. */
 export function layerName(view: ViewFile, n: number, lang: Lang): string {
   return view.layers[n]?.name ?? translate(lang, 'legend.layer', { n });
@@ -272,12 +312,11 @@ function describe(expr: Expr, ctx: Context, depth = 0): Described {
   if (TRANSPARENT.has(name)) return { kind: 'transparent', legend: { tap: '▽' } };
   if (NO_ACTION.has(name)) return { kind: 'none', legend: { tap: '—' } };
 
-  // A name the configuration gives a label (custom keycodes such as SCRSHOT_AREA).
+  // A name the configuration gives a label (custom keycodes such as SCRSHOT_AREA). A label may
+  // give only the keycode a key acts as on one OS (shownAs), and no name.
   const label = ctx.view.labels[name];
-  if (label && args.length === 0) {
-    const lang = ctx.display.lang;
-    return { kind: 'normal', legend: { tap: label[lang] ?? label.en ?? label.ja ?? name } };
-  }
+  const named = label?.[ctx.display.lang] ?? label?.en ?? label?.ja;
+  if (named && args.length === 0) return { kind: 'normal', legend: { tap: named } };
 
   const worded = wordedLegend(name, ctx.display.lang);
   if (worded && args.length === 0) return { kind: 'normal', legend: worded };
@@ -351,7 +390,7 @@ function describe(expr: Expr, ctx: Context, depth = 0): Described {
 
 /** The legend one keycode gets on this view's keycaps (for the key picker). */
 export function legendOf(view: ViewFile, keycode: string, display: Display): Legend {
-  return describe(parseKeycode(keycode), { view, display }).legend;
+  return describeKey(keycode, { view, display }).legend;
 }
 
 // ---- drawing ---------------------------------------------------------------
@@ -385,7 +424,7 @@ export function drawLayer(view: ViewFile, layer: number, display: Display): Draw
   const ctx: Context = { view, display };
   const described = view.layers
     .slice(0, layer + 1)
-    .map((l) => view.keys.map((k) => describe(parseKeycode(l.keys[k.index] ?? 'KC_NO'), ctx)));
+    .map((l) => view.keys.map((k) => describeKey(l.keys[k.index] ?? 'KC_NO', ctx)));
   const { under, held } = reach(described, layer);
   const codes = view.layers[layer]?.keys ?? [];
   const keys: DrawnKey[] = [];
@@ -430,7 +469,7 @@ export function drawLayer(view: ViewFile, layer: number, display: Display): Draw
     if (!comboFiresOn(view, c, layer) || c.positions.some((p) => p === null)) continue;
     combos.push({
       positions: c.positions as number[],
-      output: describe(parseKeycode(c.output), ctx).legend,
+      output: describeKey(c.output, ctx).legend,
       line: c.line,
     });
   }

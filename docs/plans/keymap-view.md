@@ -59,7 +59,7 @@ The data is prepared when the firmware is built: the build already has QMK, the 
 - Per keymap directory, optional `views` entry, shared by every build using that directory:
   - `layers`: names in layer order.
   - `ball`: what the ball does per layer (`cursor`, `scroll`, or a short custom word), with a default.
-  - `labels`: display names, in English and Japanese, for custom keycodes the app cannot know (`SCRSHOT_AREA`).
+  - `labels`: display names, in English and Japanese, for custom keycodes the app cannot know (`SCRSHOT_AREA`); and, for a keycode the keymap's code makes act as another on one OS, the keycode drawn in its place on that OS (`"ALT_T(KC_Q)": { "mac": "LGUI_T(KC_Q)" }`), matched with spaces ignored and through the keymap's `#define` aliases, as the code's `case` labels match.
 - For `am338`: layers `Base`, `Symbol`, `Number`, `Function`; ball `cursor`, layer 3 `scroll`; labels for `SCRSHOT_AREA` and `SCRSHOT_FULL`.
 
 ### App
